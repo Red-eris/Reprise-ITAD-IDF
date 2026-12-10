@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStringList(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'xp', 'gamesPlayed',
+          'bestQuizScore', 'bestRoutingScore', 'claimedMissions',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'xp', 'gamesPlayed',
+          'bestQuizScore', 'bestRoutingScore', 'claimedMissions',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && data.gamesPlayed is number && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000
+        && data.bestQuizScore is number && data.bestQuizScore >= 0 && data.bestQuizScore <= 50000
+        && data.bestRoutingScore is number && data.bestRoutingScore >= 0 && data.bestRoutingScore <= 50000
+        && isValidStringList(data.claimedMissions, 30, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProspectStatus(status) {
+      return status in [
+        'a_contacter',
+        'contacte',
+        'rdv_obtenu',
+        'lot_pilote',
+        'reprise_planifiee',
+        'gagne',
+        'non_retenu'
+      ];
+    }
+
+    function isValidProspectState(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'status', 'estimatedDevices', 'notes',
+          'checkedTargets', 'multiThreadBonusAwarded', 'pitchCopiedCount',
+          'nextFollowUp', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accountId', 'status', 'estimatedDevices', 'notes',
+          'checkedTargets', 'multiThreadBonusAwarded', 'pitchCopiedCount',
+          'nextFollowUp', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.accountId is string && data.accountId == accountId && data.accountId.size() <= 32
+        && isValidProspectStatus(data.status)
+        && data.estimatedDevices is number && data.estimatedDevices >= 0 && data.estimatedDevices <= 100000
+        && data.notes is string && data.notes.size() <= 2000
+        && isValidStringList(data.checkedTargets, 10, 80)
+        && data.multiThreadBonusAwarded is bool
+        && data.pitchCopiedCount is number && data.pitchCopiedCount >= 0 && data.pitchCopiedCount <= 10000
+        && data.nextFollowUp is string && data.nextFollowUp.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'actionType', 'accountId', 'label', 'pointsDelta', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'actionType', 'accountId', 'label', 'pointsDelta', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.actionType in [
+          'status_change', 'note_saved', 'pitch_copied',
+          'multi_thread', 'mission_claimed', 'game_completed'
+        ]
+        && data.accountId is string && data.accountId.size() <= 32
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 200
+        && data.pointsDelta is number && data.pointsDelta >= 0 && data.pointsDelta <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'xp', 'gamesPlayed',
+          'bestQuizScore', 'bestRoutingScore', 'claimedMissions', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /prospectStates/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(accountId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidProspectState(incoming(), userId, accountId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(accountId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidProspectState(incoming(), userId, accountId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().accountId == existing().accountId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'estimatedDevices', 'notes', 'checkedTargets',
+            'multiThreadBonusAwarded', 'pitchCopiedCount', 'nextFollowUp', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(accountId) && isVerified() && isOwner(userId);
+      }
+
+      match /activityLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidActivityLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerified() && isOwner(userId);
+      }
+    }
+  }
+}

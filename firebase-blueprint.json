@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private workspace profile and gamification state for an ITAD sales rep.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the sales rep.",
+          "maxLength": 100
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total accumulated experience points."
+        },
+        "gamesPlayed": {
+          "type": "number",
+          "description": "Count of completed training game rounds."
+        },
+        "bestQuizScore": {
+          "type": "number",
+          "description": "Best score achieved in the objection duel game."
+        },
+        "bestRoutingScore": {
+          "type": "number",
+          "description": "Best score achieved in the ITAD routing simulator."
+        },
+        "claimedMissions": {
+          "type": "array",
+          "description": "IDs of completed and claimed missions (max 30)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "xp",
+        "gamesPlayed",
+        "bestQuizScore",
+        "bestRoutingScore",
+        "claimedMissions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProspectState": {
+      "title": "ProspectState",
+      "description": "CRM tracking overlay for one of the 70 IDF ITAD prospect accounts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning rep.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Canonical account identifier (e.g. acc_01).",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "a_contacter",
+            "contacte",
+            "rdv_obtenu",
+            "lot_pilote",
+            "reprise_planifiee",
+            "gagne",
+            "non_retenu"
+          ],
+          "description": "Current commercial pipeline stage."
+        },
+        "estimatedDevices": {
+          "type": "number",
+          "description": "Estimated number of IT devices (laptops, screens, phones) to recover."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Prospection notes and call feedback.",
+          "maxLength": 2000
+        },
+        "checkedTargets": {
+          "type": "array",
+          "description": "Contacted target roles on this account for multi-threading (max 10)."
+        },
+        "multiThreadBonusAwarded": {
+          "type": "boolean",
+          "description": "Whether the multi-threading XP bonus was awarded."
+        },
+        "pitchCopiedCount": {
+          "type": "number",
+          "description": "Number of outreach scripts generated and copied."
+        },
+        "nextFollowUp": {
+          "type": "string",
+          "description": "Planned follow-up date (YYYY-MM-DD or empty).",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "status",
+        "estimatedDevices",
+        "notes",
+        "checkedTargets",
+        "multiThreadBonusAwarded",
+        "pitchCopiedCount",
+        "nextFollowUp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable commercial or gamification event logged by the rep.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "status_change",
+            "note_saved",
+            "pitch_copied",
+            "multi_thread",
+            "mission_claimed",
+            "game_completed"
+          ],
+          "description": "Category of logged action."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Optional related account ID.",
+          "maxLength": 32
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable action summary.",
+          "maxLength": 200
+        },
+        "pointsDelta": {
+          "type": "number",
+          "description": "XP points awarded by this action."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "actionType",
+        "accountId",
+        "label",
+        "pointsDelta",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile and XP progression metrics."
+    },
+    "/users/{userId}/prospectStates/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/ProspectState"
+      },
+      "description": "Owner-only CRM state per IDF prospect account."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityLog"
+      },
+      "description": "Owner-only recent activity and XP ledger."
+    }
+  }
+}

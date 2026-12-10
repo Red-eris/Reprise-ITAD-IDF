@@ -1,0 +1,8 @@
+{
+  "name": "Reprise ITAD IDF — Pilotage & Missions",
+  "description": "Tableau de pilotage commercial ITAD Île-de-France (70 comptes qualifiés), générateur d'accroches multicanal ISO 27001 / NIST 800-88 / RSE et missions gamifiées.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
